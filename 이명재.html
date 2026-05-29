@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이명재 낱자 게임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Black Han Sans','Noto Sans KR',sans-serif;
+  background:linear-gradient(140deg,#c8e0ff,#ddc8ff);
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.game{position:relative;background:rgba(255,255,255,.28);border-radius:24px;
+  padding:32px 24px 28px;display:flex;flex-direction:column;align-items:center;
+  gap:22px;box-shadow:0 8px 40px rgba(0,0,0,.14)}
+.instr{font-size:22px;color:#223;text-align:center}
+.main{display:flex;align-items:flex-start;gap:28px;flex-wrap:wrap;justify-content:center}
+
+/* ── 낱자 풀 ── */
+.pool{background:#1a2a3a;border-radius:22px;padding:14px;
+  display:grid;grid-template-columns:84px 84px;gap:10px;align-content:start}
+.piece{width:84px;height:84px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;font-size:52px;line-height:1;
+  cursor:grab;user-select:none;touch-action:none;color:rgba(255,255,255,.95)}
+.piece[data-c=r]{background:#e02828;box-shadow:0 6px 0 #941010,0 9px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,130,130,.4)}
+.piece[data-c=y]{background:#f5b200;box-shadow:0 6px 0 #b07200,0 9px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,230,80,.4)}
+.piece[data-c=b]{background:#1e88d4;box-shadow:0 6px 0 #0c5898,0 9px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(100,180,255,.4)}
+.piece[data-c=g]{background:#26a040;box-shadow:0 6px 0 #0e6820,0 9px 16px rgba(0,0,0,.3),inset 0 1px 0 rgba(80,220,100,.3)}
+.piece.gsrc{opacity:.18;pointer-events:none}
+
+/* ── 단어 자리 ── */
+.target{display:flex;gap:14px;align-items:flex-start}
+
+/* 글자 블록 */
+.syl{
+  position:relative; overflow:hidden;
+  background:rgba(255,255,255,.55);
+  border:2.5px solid rgba(180,180,180,.35);
+  border-radius:18px;padding:6px;display:inline-flex;
+}
+.g2{display:grid;grid-template-columns:92px 54px;grid-template-rows:148px;gap:2px}
+.g3{display:grid;grid-template-columns:92px 54px;grid-template-rows:94px 64px;gap:2px}
+.s2{grid-column:1/3}
+
+/* ── 드롭존 (빈 칸) ── */
+.dz{border-radius:10px;border:3px dashed;display:flex;align-items:center;
+  justify-content:center;line-height:1;transition:background .15s,border-color .15s}
+.con{font-size:48px}
+.vow{font-size:44px}
+.fin{font-size:40px}
+/* 힌트: 컬러 진하게 */
+.rc{border-color:rgba(220,60,60,.65);background:rgba(255,180,180,.22);color:rgba(200,60,60,.55)}
+.yc{border-color:rgba(190,130,0,.65);background:rgba(255,210,80,.22);color:rgba(180,120,0,.55)}
+.bc{border-color:rgba(20,120,200,.65);background:rgba(120,190,255,.22);color:rgba(20,110,190,.55)}
+.hi{background:rgba(60,170,255,.28)!important;border-color:#4ac0ff!important;border-style:solid!important;color:white!important}
+
+/* ── 드롭존 (채워진 칸) ── */
+.ok{border:none!important;animation:popin .32s cubic-bezier(.34,1.56,.64,1)}
+.ok.con{font-size:84px}
+.ok.vow{font-size:78px}
+.ok.fin{font-size:56px}
+.ok.fin span{display:inline-block;transform:scaleX(1.45)}
+.ok.rc{background:#e02828;color:rgba(255,255,255,.95)}
+.ok.yc{background:#f5b200;color:rgba(255,255,255,.95)}
+.ok.bc{background:#1e88d4;color:rgba(255,255,255,.95)}
+
+/* ── ★ 글자 완성: 실제 한글 한 글자로 오버레이 ── */
+.whole-char{
+  position:absolute;
+  top:-6px;left:-6px;right:-6px;bottom:-6px;  /* 패딩 영역까지 덮음 */
+  display:none;
+  align-items:center;justify-content:center;
+  font-size:128px;
+  color:rgba(255,255,255,.95);
+  border-radius:14px;
+  z-index:10;
+  animation:charPop .4s cubic-bezier(.34,1.56,.64,1);
+}
+.wc-r{background:#e02828}
+.wc-y{background:#f5b200}
+.wc-b{background:#1e88d4}
+
+.syl.done .whole-char{display:flex}
+.syl.done{border-color:transparent!important}
+
+/* 완성 그림자 */
+.syl.done-r{box-shadow:0 7px 0 #941010,0 12px 20px rgba(0,0,0,.28)}
+.syl.done-y{box-shadow:0 7px 0 #b07200,0 12px 20px rgba(0,0,0,.28)}
+.syl.done-b{box-shadow:0 7px 0 #0c5898,0 12px 20px rgba(0,0,0,.28)}
+
+@keyframes charPop{
+  0%  {transform:scale(.5);opacity:0}
+  70% {transform:scale(1.06)}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes popin{from{transform:scale(.72);opacity:.3}to{transform:scale(1);opacity:1}}
+
+/* ── 드래그 고스트 ── */
+.ghost{position:fixed;pointer-events:none;z-index:9999;width:84px;height:84px;
+  border-radius:14px;display:none;align-items:center;justify-content:center;
+  font-size:52px;color:rgba(255,255,255,.95);opacity:.92;transform:translate(-50%,-50%)}
+.ghost[data-c=r]{background:#e02828;box-shadow:0 6px 0 #941010,0 12px 24px rgba(0,0,0,.35)}
+.ghost[data-c=y]{background:#f5b200;box-shadow:0 6px 0 #b07200,0 12px 24px rgba(0,0,0,.35)}
+.ghost[data-c=b]{background:#1e88d4;box-shadow:0 6px 0 #0c5898,0 12px 24px rgba(0,0,0,.35)}
+.ghost[data-c=g]{background:#26a040;box-shadow:0 6px 0 #0e6820,0 12px 24px rgba(0,0,0,.35)}
+
+/* ── 하단 ── */
+.bottom{display:flex;flex-direction:column;align-items:center;gap:14px}
+.win{font-size:24px;color:#1a1a6e;display:none;text-align:center;animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.win-word{font-size:76px;display:block;margin:6px 0 2px;letter-spacing:8px;
+  animation:wp .6s .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes wp{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+.spk{padding:10px 26px;font-size:18px;font-family:inherit;background:rgba(255,255,255,.85);
+  border:2.5px solid rgba(26,26,110,.25);border-radius:40px;cursor:pointer;color:#1a1a6e;
+  display:none;gap:8px;align-items:center;transition:background .15s}
+.spk:hover{background:white}.spk.on{background:#e8e8ff}
+.btn{padding:13px 40px;font-size:19px;font-family:inherit;background:white;
+  border:2.5px solid #bbb;border-radius:40px;cursor:pointer;color:#333;
+  transition:background .15s,transform .1s}
+.btn:hover{background:#f0f0f0}.btn:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<div class="game" id="g">
+  <p class="instr">낱자를 알맞은 자리에 끌어다 놓으세요.</p>
+  <div class="main">
+    <div class="pool" id="pool"></div>
+    <div class="target">
+
+      <!-- 이 -->
+      <div class="syl" id="syl-i">
+        <div class="whole-char wc-r">이</div>
+        <div class="g2">
+          <div class="dz con rc" id="zi-c" data-accept="i-ng">ㅇ</div>
+          <div class="dz vow rc" id="zi-v" data-accept="i-i">ㅣ</div>
+        </div>
+      </div>
+
+      <!-- 명 -->
+      <div class="syl" id="syl-m">
+        <div class="whole-char wc-y">명</div>
+        <div class="g3">
+          <div class="dz con yc" id="zm-c" data-accept="m-m">ㅁ</div>
+          <div class="dz vow yc" id="zm-v" data-accept="m-yo">ㅕ</div>
+          <div class="dz fin yc s2" id="zm-f" data-accept="m-ng">ㅇ</div>
+        </div>
+      </div>
+
+      <!-- 재 -->
+      <div class="syl" id="syl-j">
+        <div class="whole-char wc-b">재</div>
+        <div class="g2">
+          <div class="dz con bc" id="zj-c" data-accept="j-j">ㅈ</div>
+          <div class="dz vow bc" id="zj-v" data-accept="j-ae">ㅐ</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <div class="bottom">
+    <div id="win" class="win">🎊 잘했어요!<br><span class="win-word">이명재</span></div>
+    <button class="spk" id="sb" onclick="speak()">🔊 다시 들어보기</button>
+    <button class="btn" id="rst">다시하기</button>
+  </div>
+  <div class="ghost" id="ghost"></div>
+</div>
+
+<script>
+const PS=[
+  {id:'i-ng',ch:'ㅇ',c:'r'},
+  {id:'i-i', ch:'ㅣ',c:'r'},
+  {id:'m-m', ch:'ㅁ',c:'y'},
+  {id:'m-yo',ch:'ㅕ',c:'y'},
+  {id:'m-ng',ch:'ㅇ',c:'y'},
+  {id:'j-j', ch:'ㅈ',c:'b'},
+  {id:'j-ae',ch:'ㅐ',c:'b'},
+  {id:'d1',  ch:'ㄴ',c:'g'},
+  {id:'d2',  ch:'ㅎ',c:'g'},
+];
+const SYLS={
+  i:{zones:['zi-c','zi-v'],        el:'syl-i',done:'done-r'},
+  m:{zones:['zm-c','zm-v','zm-f'], el:'syl-m',done:'done-y'},
+  j:{zones:['zj-c','zj-v'],        el:'syl-j',done:'done-b'},
+};
+const WIN=7;
+let placed={},drag=null;
+
+function shuf(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=0|Math.random()*(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function speak(){
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const b=document.getElementById('sb');b.classList.add('on');
+  const u=new SpeechSynthesisUtterance('이명재');
+  u.lang='ko-KR';u.rate=.78;u.pitch=1.1;
+  u.onend=()=>b.classList.remove('on');
+  speechSynthesis.speak(u);
+}
+
+function checkDone(){
+  for(const s of Object.values(SYLS)){
+    const complete=s.zones.every(z=>placed[z]);
+    const el=document.getElementById(s.el);
+    el.classList.toggle(s.done, complete);
+    el.classList.toggle('done', complete);
+  }
+}
+
+function render(){
+  const pool=document.getElementById('pool');pool.innerHTML='';
+  const pids=new Set(Object.values(placed));
+  shuf(PS.filter(p=>!pids.has(p.id))).forEach(p=>{
+    const el=document.createElement('div');
+    el.className='piece';el.dataset.c=p.c;el.dataset.id=p.id;el.textContent=p.ch;
+    el.addEventListener('pointerdown',onDown);pool.appendChild(el);
+  });
+  document.querySelectorAll('.dz').forEach(z=>{
+    const pid=placed[z.id];
+    if(pid){
+      const p=PS.find(x=>x.id===pid);
+      z.classList.add('ok');
+      if(z.classList.contains('fin')){
+        z.innerHTML='<span>'+p.ch+'</span>';
+      } else {
+        z.textContent=p.ch;
+      }
+    } else {
+      z.classList.remove('ok');
+      z.textContent=PS.find(x=>x.id===z.dataset.accept)?.ch||'';
+    }
+  });
+  checkDone();
+}
+
+const ghost=document.getElementById('ghost');
+function pos(x,y){ghost.style.left=x+'px';ghost.style.top=y+'px';}
+function zoneAt(x,y){
+  for(const z of document.querySelectorAll('.dz')){
+    if(placed[z.id])continue;
+    const r=z.getBoundingClientRect();
+    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return z;
+  }return null;
+}
+function onDown(e){
+  e.preventDefault();const el=e.currentTarget;
+  drag={id:el.dataset.id,c:el.dataset.c,ch:el.textContent};
+  el.classList.add('gsrc');
+  ghost.dataset.c=drag.c;ghost.textContent=drag.ch;ghost.style.display='flex';
+  pos(e.clientX,e.clientY);
+  document.addEventListener('pointermove',onMove);document.addEventListener('pointerup',onUp);
+}
+function onMove(e){
+  pos(e.clientX,e.clientY);
+  document.querySelectorAll('.dz').forEach(z=>z.classList.remove('hi'));
+  const z=zoneAt(e.clientX,e.clientY);if(z)z.classList.add('hi');
+}
+function onUp(e){
+  document.removeEventListener('pointermove',onMove);document.removeEventListener('pointerup',onUp);
+  ghost.style.display='none';
+  document.querySelectorAll('.dz').forEach(z=>z.classList.remove('hi'));
+  if(drag){
+    const z=zoneAt(e.clientX,e.clientY);
+    if(z&&z.dataset.accept===drag.id){
+      placed[z.id]=drag.id;
+      if(Object.keys(placed).length===WIN){
+        setTimeout(()=>{
+          document.getElementById('win').style.display='block';
+          const sb=document.getElementById('sb');sb.style.display='flex';
+          setTimeout(speak,600);
+        },350);
+      }
+    }
+    drag=null;
+  }
+  render();
+}
+document.getElementById('rst').addEventListener('click',()=>{
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  placed={};
+  document.getElementById('win').style.display='none';
+  document.getElementById('sb').style.display='none';
+  render();
+});
+render();
+</script>
+</body>
+</html>
